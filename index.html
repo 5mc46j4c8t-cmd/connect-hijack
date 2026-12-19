@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="HIJACK">
-<meta name="theme-color" content="#0b1120">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="HIJACK">
+  <meta name="theme-color" content="#0b1120">
   <title>CONNECT HIJACK - コネクトハイジャック</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
@@ -141,6 +141,19 @@
       z-index: 10;
     }
 
+    /* タイマー警告パルス */
+    .timer-pill.danger {
+      color: #FCA5A5 !important;
+      border-color: rgba(244, 63, 94, 0.85) !important;
+      background: rgba(136, 19, 55, 0.72) !important;
+      animation: timerDangerPulse 0.55s ease-in-out infinite alternate;
+    }
+
+    @keyframes timerDangerPulse {
+      from { transform: scale(1); box-shadow: 0 0 4px rgba(244, 63, 94, 0.4); }
+      to { transform: scale(1.08); box-shadow: 0 0 10px rgba(244, 63, 94, 0.9); }
+    }
+
     /* =========================================================================
      * 3. 7x7 ボード & 石デザイン
      * ========================================================================= */
@@ -179,6 +192,27 @@
 
     .cell:active {
       transform: scale(0.95);
+    }
+
+    /* ダブル置き：置ける合法マスと禁止マスの視覚ガイド */
+    .cell.double-legal {
+      background: rgba(251, 146, 60, 0.14);
+      border-color: rgba(251, 146, 60, 0.45);
+    }
+
+    .cell.double-forbidden {
+      background: rgba(15, 23, 42, 0.85);
+      border-color: rgba(244, 63, 94, 0.35);
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .cell.double-forbidden::after {
+      content: '×';
+      font-size: 13px;
+      font-weight: 900;
+      color: rgba(244, 63, 94, 0.75);
+      pointer-events: none;
     }
 
     .cell.meteor-target {
@@ -619,7 +653,7 @@
       <div class="flex items-center justify-between mb-3">
         <div id="fb-status-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-bold text-slate-300">
           <span id="fb-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-          <span id="fb-status-text">オンライン接続中...</span>
+          <span id="fb-status-text">接続中...</span>
         </div>
         <div class="flex items-center gap-1.5">
           <button onclick="openSettingsModal()" class="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 text-xs flex items-center justify-center active:scale-95" title="サウンド設定">⚙</button>
@@ -640,10 +674,10 @@
       <!-- モード切替タブ -->
       <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-900 border border-slate-700/80 mb-3">
         <button id="tab-online" onclick="switchTitleTab('online')" class="py-2 rounded-xl text-xs font-black transition bg-gradient-to-r from-amber-500/25 to-orange-500/25 border border-amber-400/60 text-amber-300">
-          オンライン対戦
+          オンライン
         </button>
         <button id="tab-offline" onclick="switchTitleTab('offline')" class="py-2 rounded-xl text-xs font-bold transition text-slate-400 hover:text-slate-200">
-          オフライン (1台)
+          オフライン
         </button>
       </div>
 
@@ -697,6 +731,9 @@
               4人対戦 (36枚)
             </button>
           </div>
+
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">制限時間</label>
+          <div id="offline-timer-buttons" class="grid grid-cols-4 gap-1.5 mb-3"></div>
 
           <label class="block text-xs font-bold text-slate-300 mb-1.5">プレイヤー名</label>
           <div id="offline-name-inputs" class="grid grid-cols-2 gap-2 mb-3"></div>
@@ -760,6 +797,15 @@
         <div id="lobby-players-list" class="space-y-2"></div>
       </div>
 
+      <!-- 制限時間設定（ホストは変更可能・ゲストは閲覧） -->
+      <div class="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-3 mb-4">
+        <div class="flex items-center justify-between text-xs font-bold text-slate-300 mb-2">
+          <span>制限時間</span>
+          <span id="lobby-timer-status" class="text-[10.5px] text-amber-300">30秒</span>
+        </div>
+        <div id="lobby-timer-buttons" class="grid grid-cols-4 gap-1.5"></div>
+      </div>
+
       <!-- ホスト開始ボタン / ゲスト待機メッセージ -->
       <div id="lobby-host-controls" class="space-y-2">
         <button id="btn-lobby-start" onclick="startOnlineGame()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-slate-950 font-black text-sm shadow-lg active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed">
@@ -785,6 +831,7 @@
         <div class="flex items-center gap-1.5 min-w-0">
           <span id="header-room-badge" class="text-[10px] font-black tracking-wider text-amber-400 truncate">CONNECT HIJACK</span>
           <span id="deck-pill" class="text-[10px] font-bold bg-slate-800 border border-slate-600 px-2 py-0.5 rounded-full text-slate-200 shrink-0">山札 36</span>
+          <span id="hdr-timer-pill" class="timer-pill is-hidden text-[10px] font-black bg-slate-800 border border-amber-400/50 px-2 py-0.5 rounded-full text-amber-300 tabular-nums shrink-0">⏱ 30s</span>
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button id="btn-bgm-toggle" onclick="toggleBgm()" class="h-7 px-2 rounded-lg bg-slate-800 border border-indigo-400/50 flex items-center gap-1 text-[10px] font-black text-indigo-200 active:scale-95 transition">
@@ -856,9 +903,10 @@
         <div class="bg-slate-800/75 border border-slate-700 rounded-xl p-3 space-y-1.5">
           <div class="font-black text-white text-sm">30秒ルールガイド</div>
           <p>・1ターンに<strong>「①石を1つ置く」「②山札から1枚引く」「③手札を1枚使う」</strong>のどれか1つを実行します（手札上限4枚）。</p>
-          <p>・<strong>勝利1：</strong>タテ・ヨコ・ナナメに自分の石を<strong>4つ以上</strong>並べたら勝利！</p>
+          <p>・<strong>勝利1：</strong>タテ・ヨコ・ナナメに自分の石を<strong>4つ以上</strong>並べたら勝利！（※『ダブル置き』で4つ並べて上がることはできません）</p>
           <p>・<strong>勝利2：</strong>手札に<strong>『クラウン』を3枚</strong>揃えた瞬間に即勝利！（リーチ通知なし）</p>
           <p>・<strong>勝利3：</strong>49マスすべて埋まったら、盤面の石が一番多い人の勝利。</p>
+          <p>・<strong>制限時間：</strong>0秒になると空きマスにランダム配置（捨て札時はランダム捨て）されます。</p>
         </div>
         <div>
           <div class="font-black text-white text-sm mb-2">全10種カード一覧</div>
@@ -947,6 +995,7 @@
     const BOARD_SIZE = 7;
     const HAND_LIMIT = 4;
     const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const TIMER_OPTIONS = [0, 20, 30, 45];
 
     const PLAYER_META = [
       { id: 0, color: '#F43F5E', cls: 'p0', symbol: '●' },
@@ -1002,7 +1051,7 @@
         id: 'double', name: 'ダブル置き', shortName: 'ダブル置き',
         category: 'board', badge: '×2', badgeColor: 'bg-orange-400/20 text-orange-300',
         count4: 3, count3: 3, rare: false,
-        desc: '空きマスに自分の石を2つ置く',
+        desc: '空きマスに自分の石を2つ置く（4つ並べて上がることは不可）',
         svg: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none"><circle cx="17" cy="30" r="8.5" stroke="#FB923C" stroke-width="3" fill="rgba(251,146,60,0.28)"/><circle cx="31" cy="17" r="8.5" stroke="#FDBA74" stroke-width="3" fill="rgba(253,186,116,0.35)"/><path d="M14 14L17 17M34 32L37 35" stroke="#FED7AA" stroke-width="2.5" stroke-linecap="round"/></svg>`
       },
       swap: {
@@ -1072,7 +1121,7 @@
           if (user) {
             myUid = user.uid;
             fbReady = true;
-            setFbStatus('ok', 'オンライン準備完了');
+            setFbStatus('ok', '接続OK');
             await checkSavedRoomForRejoin();
           }
         });
@@ -1085,7 +1134,7 @@
         if (code.includes('operation-not-allowed') || code.includes('admin-restricted-operation')) {
           hint = '<strong>匿名認証がOFFです：</strong>Firebase Console の「Authentication → Sign-in method → 匿名」を有効にしてください。';
         }
-        setFbStatus('err', 'オンライン接続エラー', `${hint}<br><span class="opacity-70">(${code || e.message})</span>`);
+        setFbStatus('err', 'オフライン', `${hint}<br><span class="opacity-70">(${code || e.message})</span>`);
       }
     }
 
@@ -1260,6 +1309,7 @@
 
     const SE = {
       click: () => playTone(520, 0.06, 'triangle', 0.12, 0, 740),
+      tick: () => playTone(880, 0.04, 'sine', 0.08, 0, 660),
       place: () => { playTone(260, 0.09, 'triangle', 0.2, 0, 140); playTone(680, 0.05, 'sine', 0.08, 0.01, 420); },
       draw: () => { playTone(420, 0.08, 'sine', 0.12, 0, 660); playTone(660, 0.09, 'sine', 0.1, 0.05, 880); },
       convert: () => { playTone(480, 0.14, 'sawtooth', 0.1, 0, 1100); playTone(880, 0.12, 'triangle', 0.12, 0.07, 1320); },
@@ -1481,6 +1531,11 @@
     let isSubmitting = false;
     let gameSessionId = 0;
 
+    // 制限時間タイマー管理
+    let turnTimerInterval = null;
+    let lastTickSecond = null;
+    let timeoutTriggeredSeq = -1;
+
     // ローカルUI選択状態
     let ui = {
       phase: 'IDLE', // IDLE | GHOST_PLACE | TARGET_CONVERT | TARGET_SWAP_1 | TARGET_SWAP_2 | TARGET_DOUBLE_1 | TARGET_DOUBLE_2 | TARGET_METEOR | TARGET_STEAL | TARGET_HIJACK | DISCARD_OVERFLOW | PASS_COVER
@@ -1497,6 +1552,7 @@
 
     const offlineConfig = {
       playerCount: 4,
+      timeLimit: 30,
       privacyCover: false,
       names: ['プレイヤー1', 'プレイヤー2', 'プレイヤー3', 'プレイヤー4'],
       startSeat: 0
@@ -1596,8 +1652,54 @@
       return cnt;
     }
 
+    /* =========================================================================
+     * 6.5 ダブル置き（4目並べ上がり禁止）純粋判定ヘルパー
+     * ========================================================================= */
+    function wouldMakeConnect4(board, cellIdx, seat) {
+      if (board[cellIdx] !== -1) return false;
+      const { r, c } = rcOf(cellIdx);
+      const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+      for (const [dr, dc] of dirs) {
+        let count = 1;
+        let nr = r + dr, nc = c + dc;
+        while (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[idxOf(nr, nc)] === seat) {
+          count++;
+          nr += dr; nc += dc;
+        }
+        nr = r - dr; nc = c - dc;
+        while (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[idxOf(nr, nc)] === seat) {
+          count++;
+          nr -= dr; nc -= dc;
+        }
+        if (count >= 4) return true;
+      }
+      return false;
+    }
+
+    function getDoubleSecondLegalCells(board, seat) {
+      const res = [];
+      for (let i = 0; i < 49; i++) {
+        if (board[i] === -1 && !wouldMakeConnect4(board, i, seat)) {
+          res.push(i);
+        }
+      }
+      return res;
+    }
+
+    function getDoubleFirstLegalCells(board, seat) {
+      const res = [];
+      for (let i = 0; i < 49; i++) {
+        if (board[i] !== -1 || wouldMakeConnect4(board, i, seat)) continue;
+        const tempBoard = board.slice();
+        tempBoard[i] = seat;
+        if (getDoubleSecondLegalCells(tempBoard, seat).length > 0) {
+          res.push(i);
+        }
+      }
+      return res;
+    }
+
     function getCardPlayability(cardId, seat) {
-      const p = gameState.players[seat];
       const board = gameState.board;
       if (cardId === 'crown') return { playable: false, reason: '3枚揃うと自動で即勝利' };
       if (cardId === 'shield' || cardId === 'draw2' || cardId === 'rotate') return { playable: true, reason: '' };
@@ -1610,8 +1712,9 @@
         return ok ? { playable: true, reason: '' } : { playable: false, reason: '盤面に相手の石がありません' };
       }
       if (cardId === 'double') {
-        const ok = board.some(v => v === -1);
-        return ok ? { playable: true, reason: '' } : { playable: false, reason: '空きマスがありません' };
+        return getDoubleFirstLegalCells(board, seat).length > 0
+          ? { playable: true, reason: '' }
+          : { playable: false, reason: '4つ並ばずに2つ置ける場所がありません' };
       }
       if (cardId === 'swap') {
         return countDistinctColors(board) >= 2
@@ -1628,6 +1731,99 @@
         return ok ? { playable: true, reason: '' } : { playable: false, reason: '石を持つ相手がいません' };
       }
       return { playable: false, reason: '' };
+    }
+
+    /* =========================================================================
+     * 6.8 制限時間タイマーエンジン（0秒自動実行・二重発火防止）
+     * ========================================================================= */
+    function stopTurnTimer() {
+      if (turnTimerInterval) {
+        clearInterval(turnTimerInterval);
+        turnTimerInterval = null;
+      }
+      lastTickSecond = null;
+    }
+
+    function syncTurnTimer() {
+      const pill = document.getElementById('hdr-timer-pill');
+      if (!pill) return;
+
+      if (!gameState || gameState.status !== 'playing' || !gameState.timeLimit || gameState.timeLimit <= 0) {
+        stopTurnTimer();
+        pill.classList.add('is-hidden');
+        pill.classList.remove('danger');
+        return;
+      }
+
+      pill.classList.remove('is-hidden');
+      if (!turnTimerInterval) {
+        turnTimerInterval = setInterval(tickTurnTimer, 100);
+      }
+      tickTurnTimer();
+    }
+
+    function tickTurnTimer() {
+      if (!gameState || gameState.status !== 'playing' || !gameState.timeLimit || gameState.timeLimit <= 0) {
+        stopTurnTimer();
+        return;
+      }
+
+      if (isAnimating || ui.phase === 'PASS_COVER') return;
+
+      const limitMs = gameState.timeLimit * 1000;
+      const startedAt = gameState.turnStartedAt || Date.now();
+      const elapsed = Date.now() - startedAt;
+      const remainMs = Math.max(0, limitMs - elapsed);
+      const remainSec = Math.ceil(remainMs / 1000);
+
+      const pill = document.getElementById('hdr-timer-pill');
+      pill.textContent = `⏱ ${remainSec}s`;
+
+      const isDanger = remainSec <= 5 && remainSec > 0;
+      pill.classList.toggle('danger', isDanger);
+
+      if (isDanger && lastTickSecond !== remainSec) {
+        lastTickSecond = remainSec;
+        SE.tick();
+      }
+
+      if (remainMs <= 0 && !isSubmitting && isMyTurn() && timeoutTriggeredSeq !== gameState.turnSeq) {
+        timeoutTriggeredSeq = gameState.turnSeq;
+        triggerTimeoutAutoAction();
+      }
+    }
+
+    function triggerTimeoutAutoAction() {
+      if (!gameState || gameState.status !== 'playing' || !isMyTurn()) return;
+      const mySeat = getMySeat();
+      const myPlayer = gameState.players[mySeat];
+
+      if (gameState.pendingDiscardSeat === mySeat) {
+        if (myPlayer && myPlayer.hand.length > 0) {
+          const rIdx = Math.floor(Math.random() * myPlayer.hand.length);
+          dispatchAction({ type: 'discard_overflow', cardIdx: rIdx, isTimeout: true });
+        }
+        return;
+      }
+
+      if (gameState.pendingDoubleSeat === mySeat) {
+        const legal = getDoubleSecondLegalCells(gameState.board, mySeat);
+        if (legal.length > 0) {
+          const pick = legal[Math.floor(Math.random() * legal.length)];
+          dispatchAction({ type: 'double_2', cell: pick, isTimeout: true });
+        }
+        return;
+      }
+
+      // 通常ターン：空きマスにランダム配置
+      const empties = [];
+      for (let i = 0; i < 49; i++) {
+        if (gameState.board[i] === -1) empties.push(i);
+      }
+      if (empties.length > 0) {
+        const pick = empties[Math.floor(Math.random() * empties.length)];
+        dispatchAction({ type: 'place', cell: pick, isTimeout: true });
+      }
     }
 
     /* =========================================================================
@@ -1691,6 +1887,7 @@
         st.winner = cw;
         st.pendingDiscardSeat = null;
         st.pendingDoubleSeat = null;
+        st.turnStartedAt = null;
         return;
       }
       const c4 = checkConnect4(st.board, actorSeat, st.players.length);
@@ -1699,6 +1896,7 @@
         st.winner = c4;
         st.pendingDiscardSeat = null;
         st.pendingDoubleSeat = null;
+        st.turnStartedAt = null;
         return;
       }
       const fb = checkFullBoardWin(st.board, st.players.length);
@@ -1707,10 +1905,12 @@
         st.winner = fb;
         st.pendingDiscardSeat = null;
         st.pendingDoubleSeat = null;
+        st.turnStartedAt = null;
         return;
       }
       if (advanceTurn) {
         st.currentTurn = (st.currentTurn + 1) % st.players.length;
+        st.turnStartedAt = Date.now();
       }
     }
 
@@ -1731,13 +1931,15 @@
         log: ''
       };
 
+      const timeoutPrefix = action.isTimeout ? '⏱ 時間切れ！' : '';
+
       if (action.type === 'place') {
         if (st.board[action.cell] !== -1) throw new Error('すでに石があります');
         st.board[action.cell] = seat;
         st.lastPlacedCell = action.cell;
         const { r, c } = rcOf(action.cell);
         lastAction.cells = [action.cell];
-        lastAction.log = `${p.name} が (${c + 1}, ${r + 1}) に石を置いた`;
+        lastAction.log = `${timeoutPrefix}${p.name} が (${c + 1}, ${r + 1}) に石を置いた`;
         finalizeTurnChecks(st, seat, true);
       } else if (action.type === 'draw') {
         if (p.hand.length >= HAND_LIMIT) throw new Error('手札が上限です');
@@ -1766,8 +1968,10 @@
         if (cw) {
           st.status = 'finished';
           st.winner = cw;
+          st.turnStartedAt = null;
         } else if (p.hand.length > HAND_LIMIT) {
           st.pendingDiscardSeat = seat;
+          st.turnStartedAt = Date.now();
         } else {
           finalizeTurnChecks(st, seat, true);
         }
@@ -1776,10 +1980,12 @@
         const discarded = p.hand.splice(action.cardIdx, 1)[0];
         if (!discarded) throw new Error('カード不整合');
         st.discard.push(discarded);
-        lastAction.log = `${p.name} が手札を1枚捨てた`;
+        lastAction.log = `${timeoutPrefix}${p.name} が手札を1枚捨てた`;
         if (p.hand.length <= HAND_LIMIT) {
           st.pendingDiscardSeat = null;
           finalizeTurnChecks(st, seat, true);
+        } else {
+          st.turnStartedAt = Date.now();
         }
       } else if (action.type === 'rotate') {
         const pending = p.hand.splice(action.cardIdx, 1)[0];
@@ -1816,9 +2022,10 @@
         lastAction.log = `${p.name} が『スワップ』で2つの石を入れ替えた！`;
         finalizeTurnChecks(st, seat, true);
       } else if (action.type === 'double_1') {
+        const legalFirst = getDoubleFirstLegalCells(st.board, seat);
+        if (!legalFirst.includes(action.cell)) throw new Error('4つ並ぶマス・2手目が置けなくなるマスは選べません');
         const pending = p.hand.splice(action.cardIdx, 1)[0];
         if (pending !== 'double') throw new Error('カード不整合');
-        if (st.board[action.cell] !== -1) throw new Error('すでに石があります');
         st.board[action.cell] = seat;
         st.lastPlacedCell = action.cell;
         st.discard.push(pending);
@@ -1827,15 +2034,17 @@
         finalizeTurnChecks(st, seat, false);
         if (st.status === 'playing') {
           st.pendingDoubleSeat = seat;
+          st.turnStartedAt = Date.now(); // 親切設計：2手目でタイマーをフルリセット
         }
       } else if (action.type === 'double_2') {
         if (st.pendingDoubleSeat !== seat) throw new Error('ダブル置き2手目ではありません');
-        if (st.board[action.cell] !== -1) throw new Error('すでに石があります');
+        const legalSecond = getDoubleSecondLegalCells(st.board, seat);
+        if (!legalSecond.includes(action.cell)) throw new Error('ダブル置きでは4つ並べて上がれません');
         st.board[action.cell] = seat;
         st.lastPlacedCell = action.cell;
         st.pendingDoubleSeat = null;
         lastAction.cells = [action.cell];
-        lastAction.log = `${p.name} が『ダブル置き』で2つ配置！`;
+        lastAction.log = `${timeoutPrefix}${p.name} が『ダブル置き』で2つ配置！`;
         finalizeTurnChecks(st, seat, true);
       } else if (action.type === 'meteor') {
         const pending = p.hand.splice(action.cardIdx, 1)[0];
@@ -1925,6 +2134,8 @@
             ui.phase = 'PASS_COVER';
             renderAll();
             showPrivacyCover();
+          } else {
+            syncTurnTimer();
           }
         } catch (e) {
           showToast(e.message || '操作できませんでした');
@@ -1955,7 +2166,7 @@
         });
         resetUiSelection();
       } catch (e) {
-        showToast(e.message || '通信エラーが発生しました');
+        if (!action.isTimeout) showToast(e.message || '通信エラーが発生しました');
       } finally {
         if (session === gameSessionId) {
           isSubmitting = false;
@@ -2055,6 +2266,7 @@
 
         // 決着演出
         if (st.status === 'finished' && st.winner) {
+          stopTurnTimer();
           BGM.setLateGameGroove(false);
           BGM.stop(0.5);
           document.getElementById('cover-overlay').classList.add('is-hidden');
@@ -2089,6 +2301,7 @@
         if (session === gameSessionId) {
           isAnimating = false;
           renderAll();
+          syncTurnTimer();
         }
       }
     }
@@ -2137,6 +2350,8 @@
           status: 'waiting',
           hostUid: myUid,
           startSeat: 0,
+          timeLimit: 30,
+          turnStartedAt: null,
           turnSeq: 0,
           updatedAt: Date.now(),
           players: [{ uid: myUid, name, hand: [] }],
@@ -2199,6 +2414,7 @@
       currentRoomId = roomId;
       gameSessionId++;
       lastProcessedActionId = 0;
+      timeoutTriggeredSeq = -1;
       ui.winModalHiddenForInspect = false;
       try { localStorage.setItem('ch_lastRoomId', roomId); } catch (_) {}
 
@@ -2214,6 +2430,7 @@
         gameState = data;
 
         if (data.status === 'waiting') {
+          stopTurnTimer();
           BGM.stop(0.2);
           document.getElementById('title-screen').classList.add('is-hidden');
           document.getElementById('game-screen').classList.add('is-hidden');
@@ -2235,6 +2452,7 @@
 
           syncUiPhaseFromGameState();
           renderAll();
+          syncTurnTimer();
           await processLastActionEffects(data, gameSessionId);
         }
       }, (err) => {
@@ -2294,10 +2512,36 @@
       });
 
       const isHost = gameState.hostUid === myUid;
+      const curLimit = gameState.timeLimit ?? 30;
+      document.getElementById('lobby-timer-status').textContent = curLimit === 0 ? 'なし' : `${curLimit}秒`;
+      const timerBox = document.getElementById('lobby-timer-buttons');
+      timerBox.innerHTML = '';
+      TIMER_OPTIONS.forEach(sec => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = sec === 0 ? 'なし' : `${sec}秒`;
+        btn.disabled = !isHost;
+        btn.className = curLimit === sec
+          ? 'py-1.5 rounded-xl text-xs font-black border bg-amber-500/20 border-amber-400 text-amber-300 transition'
+          : 'py-1.5 rounded-xl text-xs font-bold border bg-slate-900 border-slate-700 text-slate-400 disabled:opacity-55 transition';
+        if (isHost) {
+          btn.onclick = () => updateLobbyTimeLimit(sec);
+        }
+        timerBox.appendChild(btn);
+      });
+
       document.getElementById('lobby-host-controls').classList.toggle('is-hidden', !isHost);
       document.getElementById('lobby-guest-wait').classList.toggle('is-hidden', isHost);
       const startBtn = document.getElementById('btn-lobby-start');
       startBtn.disabled = gameState.players.length < 2;
+    }
+
+    async function updateLobbyTimeLimit(sec) {
+      if (!currentRoomId || !gameState || gameState.hostUid !== myUid) return;
+      SE.click();
+      try {
+        await updateDoc(doc(db, 'rooms', currentRoomId), { timeLimit: sec, updatedAt: Date.now() });
+      } catch (_) {}
     }
 
     function copyInviteUrl() {
@@ -2327,6 +2571,8 @@
           data.status = 'playing';
           data.startSeat = nextStart;
           data.currentTurn = nextStart;
+          data.timeLimit = data.timeLimit ?? 30;
+          data.turnStartedAt = Date.now();
           data.turnSeq = (data.turnSeq || 0) + 1;
           data.updatedAt = Date.now();
           data.board = Array(49).fill(-1);
@@ -2384,10 +2630,12 @@
       initAudio();
       SE.click();
       detachRoomListener();
+      stopTurnTimer();
       appMode = 'offline';
       currentRoomId = null;
       gameSessionId++;
       lastProcessedActionId = 0;
+      timeoutTriggeredSeq = -1;
       ui.winModalHiddenForInspect = false;
       stopConfetti();
       document.getElementById('win-modal').classList.add('is-hidden');
@@ -2409,6 +2657,8 @@
         status: 'playing',
         hostUid: 'local_0',
         startSeat,
+        timeLimit: offlineConfig.timeLimit,
+        turnStartedAt: Date.now(),
         turnSeq: 1,
         updatedAt: Date.now(),
         players,
@@ -2444,11 +2694,13 @@
         showPrivacyCover();
       } else {
         renderAll();
+        syncTurnTimer();
       }
     }
 
     function exitToTitle() {
       detachRoomListener();
+      stopTurnTimer();
       BGM.stop(0.25);
       stopConfetti();
       gameSessionId++;
@@ -2534,12 +2786,22 @@
 
       if (ui.phase === 'TARGET_DOUBLE_1') {
         if (gameState.board[idx] !== -1) return;
+        const legalFirst = getDoubleFirstLegalCells(gameState.board, mySeat);
+        if (!legalFirst.includes(idx)) {
+          showToast('4つ並ぶマス・2手目が置けなくなるマスは選べません');
+          return;
+        }
         dispatchAction({ type: 'double_1', cardIdx: ui.selectedCardIdx, cell: idx });
         return;
       }
 
       if (ui.phase === 'TARGET_DOUBLE_2') {
         if (gameState.board[idx] !== -1) return;
+        const legalSecond = getDoubleSecondLegalCells(gameState.board, mySeat);
+        if (!legalSecond.includes(idx)) {
+          showToast('ダブル置きでは4つ並べて上がれません');
+          return;
+        }
         dispatchAction({ type: 'double_2', cell: idx });
         return;
       }
@@ -2701,8 +2963,8 @@
       else if (ui.phase === 'TARGET_CONVERT') textEl.innerHTML = ui.convertTarget !== null ? `<span class="text-orange-300">コンバート確認：</span>下のボタンまたは再タップで乗っ取り` : `<span class="text-orange-300">コンバート：</span>自分の色に変える<strong>他人の石</strong>をタップ`;
       else if (ui.phase === 'TARGET_SWAP_1') textEl.innerHTML = `<span class="text-sky-300">スワップ (1/2)：</span>入れ替える1個目の石をタップ`;
       else if (ui.phase === 'TARGET_SWAP_2') textEl.innerHTML = ui.swapSecond !== null ? `<span class="text-amber-300">スワップ確認：</span>下の「入れ替える」または再タップで確定` : `<span class="text-sky-300">スワップ (2/2)：</span>異なる色の2個目の石をタップ`;
-      else if (ui.phase === 'TARGET_DOUBLE_1') textEl.innerHTML = `<span class="text-orange-300">ダブル置き (1/2)：</span>1つ目の空きマスをタップ`;
-      else if (ui.phase === 'TARGET_DOUBLE_2') textEl.innerHTML = `<span class="text-orange-300">ダブル置き (2/2)：</span>2つ目の空きマスをタップ`;
+      else if (ui.phase === 'TARGET_DOUBLE_1') textEl.innerHTML = `<span class="text-orange-300">ダブル置き (1/2)：</span>空きマスをタップ（※×の4目並びマスは不可）`;
+      else if (ui.phase === 'TARGET_DOUBLE_2') textEl.innerHTML = `<span class="text-orange-300">ダブル置き (2/2)：</span>2つ目の空きマスをタップ（※×は不可）`;
       else if (ui.phase === 'TARGET_METEOR') textEl.innerHTML = `<span class="text-rose-400">メテオ (2×2)：</span>盤面をタップして破壊範囲を決定`;
       else if (ui.phase === 'TARGET_STEAL') textEl.innerHTML = ui.selectedTargetPlayer !== null ? `<span class="text-purple-300">スティール確認：</span>下のボタンまたは相手を再タップで実行` : `<span class="text-purple-300">スティール：</span>上部の<strong>光っている相手</strong>をタップ`;
       else if (ui.phase === 'TARGET_HIJACK') textEl.innerHTML = ui.selectedTargetPlayer !== null ? `<span class="text-orange-300">ハイジャック確認：</span>下のボタンまたは相手を再タップで実行` : `<span class="text-orange-300">ハイジャック：</span>上部の<strong>光っている相手</strong>をタップ`;
@@ -2716,6 +2978,13 @@
       const winCells = gameState.winner?.winCells || [];
       const hasWinStones = winCells.length > 0;
       grid.innerHTML = '';
+
+      let doubleLegalSet = null;
+      if (ui.phase === 'TARGET_DOUBLE_1') {
+        doubleLegalSet = new Set(getDoubleFirstLegalCells(gameState.board, mySeat));
+      } else if (ui.phase === 'TARGET_DOUBLE_2') {
+        doubleLegalSet = new Set(getDoubleSecondLegalCells(gameState.board, mySeat));
+      }
 
       for (let i = 0; i < 49; i++) {
         const { r, c } = rcOf(i);
@@ -2751,12 +3020,17 @@
             }
           }
           cell.appendChild(stone);
-        } else if (ui.phase === 'GHOST_PLACE' && ui.ghostCell === i) {
-          const meta = PLAYER_META[mySeat];
-          const ghost = document.createElement('div');
-          ghost.className = `stone ${meta.cls} ghost`;
-          ghost.textContent = meta.symbol;
-          cell.appendChild(ghost);
+        } else {
+          if (doubleLegalSet !== null) {
+            cell.classList.add(doubleLegalSet.has(i) ? 'double-legal' : 'double-forbidden');
+          }
+          if (ui.phase === 'GHOST_PLACE' && ui.ghostCell === i) {
+            const meta = PLAYER_META[mySeat];
+            const ghost = document.createElement('div');
+            ghost.className = `stone ${meta.cls} ghost`;
+            ghost.textContent = meta.symbol;
+            cell.appendChild(ghost);
+          }
         }
         grid.appendChild(cell);
       }
@@ -2880,7 +3154,7 @@
       }
 
       if (ui.phase === 'TARGET_DOUBLE_2') {
-        bar.innerHTML = `<div class="w-full h-9 rounded-xl bg-orange-500/20 border border-orange-400/50 text-orange-300 text-xs font-bold flex items-center justify-center">2つ目の空きマスをタップしてください</div>`;
+        bar.innerHTML = `<div class="w-full h-9 rounded-xl bg-orange-500/20 border border-orange-400/50 text-orange-300 text-xs font-bold flex items-center justify-center">2つ目の空きマスをタップしてください（×は不可）</div>`;
         return;
       }
 
@@ -2993,6 +3267,26 @@
       document.getElementById('cover-overlay').classList.remove('is-hidden');
     }
 
+    function renderOfflineTimerButtons() {
+      const box = document.getElementById('offline-timer-buttons');
+      if (!box) return;
+      box.innerHTML = '';
+      TIMER_OPTIONS.forEach(sec => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = sec === 0 ? 'なし' : `${sec}秒`;
+        btn.className = offlineConfig.timeLimit === sec
+          ? 'py-1.5 rounded-xl font-black text-xs border transition bg-amber-500/20 border-amber-400 text-amber-300 active:scale-95'
+          : 'py-1.5 rounded-xl font-bold text-xs border transition bg-slate-800 border-slate-600 text-slate-300 active:scale-95';
+        btn.onclick = () => {
+          SE.click();
+          offlineConfig.timeLimit = sec;
+          renderOfflineTimerButtons();
+        };
+        box.appendChild(btn);
+      });
+    }
+
     function renderOfflineInputs() {
       const box = document.getElementById('offline-name-inputs');
       box.innerHTML = '';
@@ -3005,6 +3299,7 @@
           <input type="text" maxlength="8" value="${offlineConfig.names[i]}" oninput="updateOfflineName(${i}, this.value)" class="w-full bg-transparent text-xs font-bold text-white outline-none" />`;
         box.appendChild(wrap);
       }
+      renderOfflineTimerButtons();
     }
 
     /* =========================================================================
@@ -3079,7 +3374,12 @@
       dismissPrivacyCover() {
         SE.click();
         document.getElementById('cover-overlay').classList.add('is-hidden');
-        if (ui.phase === 'PASS_COVER') { ui.phase = 'IDLE'; renderAll(); }
+        if (ui.phase === 'PASS_COVER') {
+          ui.phase = 'IDLE';
+          if (gameState) gameState.turnStartedAt = Date.now();
+          renderAll();
+          syncTurnTimer();
+        }
       },
       toggleBgm() {
         initAudio();
