@@ -1599,6 +1599,10 @@
       ui.discardSelectedIdx = null;
     }
 
+    function isHostUser() {
+      return appMode === 'offline' || (Boolean(gameState) && gameState.hostUid === myUid);
+    }
+
     function getMySeat() {
       if (!gameState) return 0;
       if (appMode === 'offline') return gameState.currentTurn;
@@ -2318,7 +2322,7 @@
     }
 
     /* =========================================================================
-     * 10. オンライン部屋作成・参加・ロビー同期・リマッチ
+     * 10. オンライン部屋作成・参加・ロビー同期・リマッチ／リスタート（ホスト権限）
      * ========================================================================= */
     function getOnlinePlayerName() {
       const inp = document.getElementById('online-name-input');
@@ -2427,6 +2431,10 @@
         }
         const data = snap.data();
         const prevStatus = gameState?.status;
+        const isFreshStart =
+          data.status === 'playing' &&
+          (prevStatus !== 'playing' || (data.lastAction?.type === 'start' && data.lastAction.actionId > lastProcessedActionId));
+
         gameState = data;
 
         if (data.status === 'waiting') {
@@ -2435,6 +2443,7 @@
           document.getElementById('title-screen').classList.add('is-hidden');
           document.getElementById('game-screen').classList.add('is-hidden');
           document.getElementById('win-modal').classList.add('is-hidden');
+          document.getElementById('restart-modal').classList.add('is-hidden');
           document.getElementById('lobby-screen').classList.remove('is-hidden');
           renderLobby();
         } else {
@@ -2442,10 +2451,13 @@
           document.getElementById('lobby-screen').classList.add('is-hidden');
           document.getElementById('game-screen').classList.remove('is-hidden');
 
-          if (prevStatus !== 'playing' && data.status === 'playing') {
+          if (isFreshStart) {
             stopConfetti();
+            document.getElementById('fx-overlay').innerHTML = '';
             document.getElementById('win-modal').classList.add('is-hidden');
+            document.getElementById('restart-modal').classList.add('is-hidden');
             ui.winModalHiddenForInspect = false;
+            timeoutTriggeredSeq = -1;
             resetUiSelection();
             BGM.start();
           }
@@ -2555,15 +2567,27 @@
     async function startOnlineGame(isRematch = false) {
       initAudio();
       SE.click();
-      if (!gameState || gameState.hostUid !== myUid) return;
+      if (!gameState || isSubmitting) return;
+      if (gameState.hostUid !== myUid) {
+        showToast('この操作はホストのみ実行できます');
+        return;
+      }
       if (gameState.players.length < 2) { showToast('2人以上で開始できます'); return; }
 
+      const session = gameSessionId;
       try {
+        isSubmitting = true;
+        document.getElementById('restart-modal').classList.add('is-hidden');
+        document.getElementById('win-modal').classList.add('is-hidden');
+
         const ref = doc(db, 'rooms', currentRoomId);
         await runTransaction(db, async (tx) => {
           const snap = await tx.get(ref);
-          if (!snap.exists()) return;
+          if (!snap.exists()) throw new Error('部屋が見つかりません');
           const data = snap.data();
+          if (data.hostUid !== myUid) throw new Error('この操作はホストのみ実行できます');
+          if (data.players.length < 2) throw new Error('2人以上で開始できます');
+
           const deck = buildDeck(data.players.length);
           const nextStart = isRematch ? ((data.startSeat || 0) + 1) % data.players.length : 0;
 
@@ -2595,6 +2619,10 @@
         });
       } catch (e) {
         showToast('開始に失敗しました: ' + (e.message || ''));
+      } finally {
+        if (session === gameSessionId) {
+          isSubmitting = false;
+        }
       }
     }
 
@@ -3240,11 +3268,11 @@
       document.getElementById('win-reason').textContent = reasonMap[w.reason] || '';
 
       const btns = document.getElementById('win-modal-buttons');
-      const isHostOrOffline = appMode === 'offline' || st.hostUid === myUid;
+      const canRematch = isHostUser();
       btns.innerHTML = `
-        ${isHostOrOffline
+        ${canRematch
           ? `<button onclick="rematchGame()" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm shadow-lg active:scale-95 transition">もう一戦 (リマッチ)</button>`
-          : `<div class="py-2 text-[11px] font-bold text-slate-400">ホストがリマッチを開始できます</div>`
+          : `<div class="py-2.5 px-3 rounded-xl bg-slate-800/70 border border-slate-700 text-[11px] font-bold text-slate-400">ホストのリマッチ操作を待っています...</div>`
         }
         <button onclick="inspectBoardFromWin()" class="w-full py-2.5 rounded-xl bg-slate-800 border border-amber-400/40 text-amber-200 font-bold text-xs active:scale-95 transition">盤面を見る</button>
         <button onclick="exitToTitle()" class="w-full py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 font-bold text-xs active:scale-95 transition">タイトルへ戻る</button>
@@ -3342,12 +3370,26 @@
       rejoinSavedRoom,
       copyInviteUrl,
       startOnlineGame: () => startOnlineGame(false),
+      restartOnlineGame() {
+        if (!isHostUser()) {
+          showToast('リスタートはホストのみ実行できます');
+          return;
+        }
+        startOnlineGame(false);
+      },
       leaveOnlineRoom,
       startOfflineGame: () => startOfflineGame(false),
       exitToTitle,
       rematchGame() {
-        if (appMode === 'online') startOnlineGame(true);
-        else startOfflineGame(true);
+        if (appMode === 'online') {
+          if (!isHostUser()) {
+            showToast('リマッチはホストのみ実行できます');
+            return;
+          }
+          startOnlineGame(true);
+        } else {
+          startOfflineGame(true);
+        }
       },
       inspectBoardFromWin() {
         SE.click();
@@ -3435,10 +3477,18 @@
         const btns = document.getElementById('restart-modal-buttons');
         const desc = document.getElementById('restart-modal-desc');
         if (appMode === 'online') {
-          desc.textContent = 'オンライン対局からタイトル画面へ戻りますか？';
-          btns.innerHTML = `
-            <button onclick="exitToTitle()" class="w-full py-2.5 rounded-xl bg-rose-500 text-white font-black text-xs active:scale-95">タイトル画面へ戻る</button>
-            <button onclick="closeRestartConfirm()" class="w-full py-2 rounded-xl text-slate-400 font-bold text-xs">キャンセル</button>`;
+          if (isHostUser()) {
+            desc.textContent = '対局をやり直すか、タイトル画面へ戻りますか？';
+            btns.innerHTML = `
+              <button onclick="restartOnlineGame()" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs active:scale-95">同じ設定で最初から（全員リセット）</button>
+              <button onclick="exitToTitle()" class="w-full py-2.5 rounded-xl bg-rose-500 text-white font-black text-xs active:scale-95">タイトル画面へ戻る</button>
+              <button onclick="closeRestartConfirm()" class="w-full py-2 rounded-xl text-slate-400 font-bold text-xs">キャンセル</button>`;
+          } else {
+            desc.textContent = 'オンライン対局からタイトル画面へ戻りますか？（※対局のやり直しはホストのみ操作できます）';
+            btns.innerHTML = `
+              <button onclick="exitToTitle()" class="w-full py-2.5 rounded-xl bg-rose-500 text-white font-black text-xs active:scale-95">タイトル画面へ戻る</button>
+              <button onclick="closeRestartConfirm()" class="w-full py-2 rounded-xl text-slate-400 font-bold text-xs">キャンセル</button>`;
+          }
         } else {
           desc.textContent = '現在のローカル対局をやり直しますか？';
           btns.innerHTML = `
